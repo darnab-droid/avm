@@ -456,7 +456,14 @@ static avm_codec_err_t init_decoder(avm_codec_alg_priv_t *ctx) {
 
   // If decoding in serial mode, FrameWorker thread could create tile worker
   // thread or loopfilter thread.
+#if CONFIG_PARAKIT_COLLECT_DATA
+  // The data collection writes to shared files and to the global
+  // beginningFrameFlag array without any locking, so only one thread may
+  // decode.
+  frame_worker_data->pbi->max_threads = 1;
+#else
   frame_worker_data->pbi->max_threads = ctx->cfg.threads;
+#endif  // CONFIG_PARAKIT_COLLECT_DATA
   frame_worker_data->pbi->inv_tile_order = ctx->invert_tile_order;
   frame_worker_data->pbi->selected_ops_id = ctx->selected_ops_id;
   frame_worker_data->pbi->selected_op_index = ctx->selected_op_index;
