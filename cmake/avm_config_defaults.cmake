@@ -109,7 +109,6 @@ set_avm_config_var(
 # AV2 experiment flags.
 set_avm_config_var(CONFIG_SPEED_STATS 0 "AV2 experiment flag.")
 set_avm_config_var(CONFIG_COLLECT_RD_STATS 0 "AV2 experiment flag.")
-set_avm_config_var(CONFIG_DIST_8X8 0 "AV2 experiment flag.")
 set_avm_config_var(CONFIG_ENTROPY_STATS 0 "AV2 experiment flag.")
 set_avm_config_var(CONFIG_INTER_STATS_ONLY 0 "AV2 experiment flag.")
 set_avm_config_var(CONFIG_BITSTREAM_DEBUG 0

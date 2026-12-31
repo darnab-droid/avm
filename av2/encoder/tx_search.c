@@ -3801,12 +3801,6 @@ static void choose_tx_size_type_from_rd(const AV2_COMP *const cpi,
                            xd->error_info);
     TX_SIZE cur_tx_size = mbmi->sub_txs[mbmi->txb_pos.n_partitions - 1];
     if (!tx_select && cur_tx_size != chosen_tx_size) continue;
-#if CONFIG_DIST_8X8
-    if (x->using_dist_8x8) {
-      if (tx_size_wide[cur_tx_size] < 8 || tx_size_high[cur_tx_size] < 8)
-        continue;
-    }
-#endif
 
     if ((type == TX_PARTITION_HORZ4 &&
          best_tx_partition_type == TX_PARTITION_VERT) ||
