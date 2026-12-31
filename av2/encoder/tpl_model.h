@@ -39,11 +39,9 @@ static INLINE BLOCK_SIZE convert_length_to_bsize(int length) {
 }
 
 typedef struct AV2TplRowMultiThreadSync {
-#if CONFIG_MULTITHREAD
   // Synchronization objects for top-right dependency.
   pthread_mutex_t *mutex_;
   pthread_cond_t *cond_;
-#endif
   // Buffer to store the macroblock whose encoding is complete.
   // num_finished_cols[i] stores the number of macroblocks which finished
   // encoding in the ith macroblock row.

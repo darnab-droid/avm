@@ -52,7 +52,6 @@ typedef struct {
 
 // Struct for an image pyramid
 typedef struct image_pyramid {
-#if CONFIG_MULTITHREAD
   // Mutex which is used to prevent the pyramid being computed twice at the
   // same time
   //
@@ -75,7 +74,6 @@ typedef struct image_pyramid {
   //   which will not happen until there are no more outstanding references
   //   to the frame buffer.
   pthread_mutex_t mutex;
-#endif
   // Maximum number of levels for the given frame size
   // We always allocate enough memory for this many levels, as the memory
   // cost of higher levels of the pyramid is minimal.

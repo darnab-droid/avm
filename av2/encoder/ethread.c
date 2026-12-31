@@ -70,7 +70,6 @@ void av2_row_mt_sync_write_dummy(AV2EncRowMultiThreadSync *row_mt_sync, int r,
 }
 
 void av2_row_mt_sync_read(AV2EncRowMultiThreadSync *row_mt_sync, int r, int c) {
-#if CONFIG_MULTITHREAD
   const int nsync = row_mt_sync->sync_range;
 
   if (r) {
@@ -82,16 +81,10 @@ void av2_row_mt_sync_read(AV2EncRowMultiThreadSync *row_mt_sync, int r, int c) {
     }
     pthread_mutex_unlock(mutex);
   }
-#else
-  (void)row_mt_sync;
-  (void)r;
-  (void)c;
-#endif  // CONFIG_MULTITHREAD
 }
 
 void av2_row_mt_sync_write(AV2EncRowMultiThreadSync *row_mt_sync, int r, int c,
                            int cols) {
-#if CONFIG_MULTITHREAD
   const int nsync = row_mt_sync->sync_range;
   int cur;
   // Only signal when there are enough encoded blocks for next row to run.
@@ -112,18 +105,11 @@ void av2_row_mt_sync_write(AV2EncRowMultiThreadSync *row_mt_sync, int r, int c,
     pthread_cond_signal(&row_mt_sync->cond_[r]);
     pthread_mutex_unlock(&row_mt_sync->mutex_[r]);
   }
-#else
-  (void)row_mt_sync;
-  (void)r;
-  (void)c;
-  (void)cols;
-#endif  // CONFIG_MULTITHREAD
 }
 
 // Allocate memory for row synchronization
 static void row_mt_sync_mem_alloc(AV2EncRowMultiThreadSync *row_mt_sync,
                                   AV2_COMMON *cm, int rows) {
-#if CONFIG_MULTITHREAD
   int i;
 
   CHECK_MEM_ERROR(cm, row_mt_sync->mutex_,
@@ -141,7 +127,6 @@ static void row_mt_sync_mem_alloc(AV2EncRowMultiThreadSync *row_mt_sync,
       pthread_cond_init(&row_mt_sync->cond_[i], NULL);
     }
   }
-#endif  // CONFIG_MULTITHREAD
 
   CHECK_MEM_ERROR(cm, row_mt_sync->num_finished_cols,
                   avm_malloc(sizeof(*row_mt_sync->num_finished_cols) * rows));
@@ -154,7 +139,6 @@ static void row_mt_sync_mem_alloc(AV2EncRowMultiThreadSync *row_mt_sync,
 // Deallocate row based multi-threading synchronization related mutex and data
 static void row_mt_sync_mem_dealloc(AV2EncRowMultiThreadSync *row_mt_sync) {
   if (row_mt_sync != NULL) {
-#if CONFIG_MULTITHREAD
     int i;
 
     if (row_mt_sync->mutex_ != NULL) {
@@ -169,7 +153,6 @@ static void row_mt_sync_mem_dealloc(AV2EncRowMultiThreadSync *row_mt_sync) {
       }
       avm_free(row_mt_sync->cond_);
     }
-#endif  // CONFIG_MULTITHREAD
     avm_free(row_mt_sync->num_finished_cols);
 
     // clear the structure as the source of this call may be dynamic change
@@ -329,9 +312,7 @@ static int fp_enc_row_mt_worker_hook(void *arg1, void *unused) {
   int thread_id = thread_data->thread_id;
   AV2EncRowMultiThreadInfo *const enc_row_mt = &cpi->mt_info.enc_row_mt;
   int cur_tile_id = enc_row_mt->thread_id_to_tile_id[thread_id];
-#if CONFIG_MULTITHREAD
   pthread_mutex_t *enc_row_mt_mutex_ = enc_row_mt->mutex_;
-#endif
   (void)unused;
 
   assert(cur_tile_id != -1);
@@ -339,9 +320,7 @@ static int fp_enc_row_mt_worker_hook(void *arg1, void *unused) {
   int end_of_frame = 0;
   while (1) {
     int current_mi_row = -1;
-#if CONFIG_MULTITHREAD
     pthread_mutex_lock(enc_row_mt_mutex_);
-#endif
     if (!get_next_job(&cpi->tile_data[cur_tile_id], &current_mi_row,
                       FP_MIB_SIZE)) {
       // No jobs are available for the current tile. Query for the status of
@@ -349,9 +328,7 @@ static int fp_enc_row_mt_worker_hook(void *arg1, void *unused) {
       switch_tile_and_get_next_job(cm, cpi->tile_data, &cur_tile_id,
                                    &current_mi_row, &end_of_frame, 1);
     }
-#if CONFIG_MULTITHREAD
     pthread_mutex_unlock(enc_row_mt_mutex_);
-#endif
     if (end_of_frame == 1) break;
 
     TileDataEnc *const this_tile = &cpi->tile_data[cur_tile_id];
@@ -362,13 +339,9 @@ static int fp_enc_row_mt_worker_hook(void *arg1, void *unused) {
            current_mi_row <= this_tile->tile_info.mi_row_end);
 
     av2_first_pass_row(cpi, td, this_tile, current_mi_row >> FP_MIB_SIZE_LOG2);
-#if CONFIG_MULTITHREAD
     pthread_mutex_lock(enc_row_mt_mutex_);
-#endif
     row_mt_sync->num_threads_working--;
-#if CONFIG_MULTITHREAD
     pthread_mutex_unlock(enc_row_mt_mutex_);
-#endif
   }
 
   return 1;
@@ -408,9 +381,7 @@ static int enc_row_mt_worker_hook(void *arg1, void *unused) {
   AV2_COMP *const cpi = thread_data->cpi;
   int thread_id = thread_data->thread_id;
   AV2EncRowMultiThreadInfo *const enc_row_mt = &cpi->mt_info.enc_row_mt;
-#if CONFIG_MULTITHREAD
   pthread_mutex_t *enc_row_mt_mutex_ = enc_row_mt->mutex_;
-#endif
   (void)unused;
 
   struct avm_internal_error_info *const error_info = &thread_data->error_info;
@@ -422,11 +393,9 @@ static int enc_row_mt_worker_hook(void *arg1, void *unused) {
   // before it returns.
   if (setjmp(error_info->jmp)) {
     error_info->setjmp = 0;
-#if CONFIG_MULTITHREAD
     pthread_mutex_lock(enc_row_mt_mutex_);
     enc_row_mt->row_mt_exit = true;
     pthread_mutex_unlock(enc_row_mt_mutex_);
-#endif
     set_encoding_done(cpi);
     av2_free_pc_tree_recursive(thread_data->td->pc_root,
                                av2_num_planes(&cpi->common), 0, 0);
@@ -451,9 +420,7 @@ static int enc_row_mt_worker_hook(void *arg1, void *unused) {
 
   while (1) {
     int current_mi_row = -1;
-#if CONFIG_MULTITHREAD
     pthread_mutex_lock(enc_row_mt_mutex_);
-#endif
     row_mt_exit = enc_row_mt->row_mt_exit;
     if (!row_mt_exit && !get_next_job(&cpi->tile_data[cur_tile_id],
                                       &current_mi_row, cm->mib_size)) {
@@ -462,9 +429,7 @@ static int enc_row_mt_worker_hook(void *arg1, void *unused) {
       switch_tile_and_get_next_job(cm, cpi->tile_data, &cur_tile_id,
                                    &current_mi_row, &end_of_frame, 0);
     }
-#if CONFIG_MULTITHREAD
     pthread_mutex_unlock(enc_row_mt_mutex_);
-#endif
     // When row_mt_exit is set to true, other workers need not pursue any
     // further jobs.
     if (row_mt_exit) return 1;
@@ -501,13 +466,9 @@ static int enc_row_mt_worker_hook(void *arg1, void *unused) {
     av2_zero(td->mb.e_mbd.warp_param_bank);
 
     av2_encode_sb_row(cpi, td, tile_row, tile_col, current_mi_row);
-#if CONFIG_MULTITHREAD
     pthread_mutex_lock(enc_row_mt_mutex_);
-#endif
     row_mt_sync->num_threads_working--;
-#if CONFIG_MULTITHREAD
     pthread_mutex_unlock(enc_row_mt_mutex_);
-#endif
   }
 
   av2_free_pc_tree_recursive(thread_data->td->pc_root, av2_num_planes(cm), 0,
@@ -574,7 +535,6 @@ static AVM_INLINE void create_enc_workers(AV2_COMP *cpi, int num_workers) {
   assert(mt_info->workers != NULL);
   assert(mt_info->tile_thr_data != NULL);
 
-#if CONFIG_MULTITHREAD
   if (cpi->oxcf.row_mt == 1) {
     AV2EncRowMultiThreadInfo *enc_row_mt = &mt_info->enc_row_mt;
     if (enc_row_mt->mutex_ == NULL) {
@@ -589,7 +549,6 @@ static AVM_INLINE void create_enc_workers(AV2_COMP *cpi, int num_workers) {
                     avm_malloc(sizeof(*(gm_sync->mutex_))));
     if (gm_sync->mutex_) pthread_mutex_init(gm_sync->mutex_, NULL);
   }
-#endif
 
   for (int i = num_workers - 1; i >= 0; i--) {
     AVxWorker *const worker = &mt_info->workers[i];
@@ -700,9 +659,7 @@ static AVM_INLINE void create_enc_workers(AV2_COMP *cpi, int num_workers) {
           avm_calloc(sb_mi_size, sizeof(*thread_data->td->mbmi_ext)));
 
       // The thread was started in av2_create_workers().
-#if CONFIG_MULTITHREAD
       assert(worker->impl_ != NULL);
-#endif
     } else {
       // Main thread acts as a worker and uses the thread data in cpi.
       thread_data->td = &cpi->td;
@@ -729,9 +686,7 @@ int av2_run_workers(AVxWorker *workers, int num_workers, AVxWorkerHook hook,
   // av2_create_workers() started a thread for every worker; the first one
   // runs on the calling thread.
   for (int i = 1; i < num_workers; ++i) {
-#if CONFIG_MULTITHREAD
     assert(workers[i].impl_ != NULL);
-#endif
     winterface->launch(&workers[i]);
   }
   winterface->execute(&workers[0]);
@@ -795,14 +750,12 @@ static AVM_INLINE void fp_create_enc_workers(AV2_COMP *cpi, int num_workers) {
   assert(mt_info->workers != NULL);
   assert(mt_info->tile_thr_data != NULL);
 
-#if CONFIG_MULTITHREAD
   AV2EncRowMultiThreadInfo *enc_row_mt = &mt_info->enc_row_mt;
   if (enc_row_mt->mutex_ == NULL) {
     CHECK_MEM_ERROR(cm, enc_row_mt->mutex_,
                     avm_malloc(sizeof(*(enc_row_mt->mutex_))));
     if (enc_row_mt->mutex_) pthread_mutex_init(enc_row_mt->mutex_, NULL);
   }
-#endif
 
   for (int i = num_workers - 1; i >= 0; i--) {
     AVxWorker *const worker = &mt_info->workers[i];
@@ -821,9 +774,7 @@ static AVM_INLINE void fp_create_enc_workers(AV2_COMP *cpi, int num_workers) {
           &thread_data->td->shared_coeff_buf);
 
       // The thread was started in av2_create_workers().
-#if CONFIG_MULTITHREAD
       assert(worker->impl_ != NULL);
-#endif
     } else {
       // Main thread acts as a worker and uses the thread data in cpi.
       thread_data->td = &cpi->td;
@@ -1317,7 +1268,6 @@ void av2_tpl_row_mt_sync_write_dummy(AV2TplRowMultiThreadSync *tpl_mt_sync,
 
 void av2_tpl_row_mt_sync_read(AV2TplRowMultiThreadSync *tpl_row_mt_sync, int r,
                               int c) {
-#if CONFIG_MULTITHREAD
   int nsync = tpl_row_mt_sync->sync_range;
 
   if (r) {
@@ -1328,16 +1278,10 @@ void av2_tpl_row_mt_sync_read(AV2TplRowMultiThreadSync *tpl_row_mt_sync, int r,
       pthread_cond_wait(&tpl_row_mt_sync->cond_[r - 1], mutex);
     pthread_mutex_unlock(mutex);
   }
-#else
-  (void)tpl_row_mt_sync;
-  (void)r;
-  (void)c;
-#endif  // CONFIG_MULTITHREAD
 }
 
 void av2_tpl_row_mt_sync_write(AV2TplRowMultiThreadSync *tpl_row_mt_sync, int r,
                                int c, int cols) {
-#if CONFIG_MULTITHREAD
   int nsync = tpl_row_mt_sync->sync_range;
   int cur;
   // Only signal when there are enough encoded blocks for next row to run.
@@ -1358,12 +1302,6 @@ void av2_tpl_row_mt_sync_write(AV2TplRowMultiThreadSync *tpl_row_mt_sync, int r,
     pthread_cond_signal(&tpl_row_mt_sync->cond_[r]);
     pthread_mutex_unlock(&tpl_row_mt_sync->mutex_[r]);
   }
-#else
-  (void)tpl_row_mt_sync;
-  (void)r;
-  (void)c;
-  (void)cols;
-#endif  // CONFIG_MULTITHREAD
 }
 
 // Each worker calls tpl_worker_hook() and computes the tpl data.
@@ -1396,7 +1334,6 @@ static int tpl_worker_hook(void *arg1, void *unused) {
 void av2_tpl_dealloc(AV2TplRowMultiThreadSync *tpl_sync) {
   assert(tpl_sync != NULL);
 
-#if CONFIG_MULTITHREAD
   if (tpl_sync->mutex_ != NULL) {
     for (int i = 0; i < tpl_sync->rows; ++i)
       pthread_mutex_destroy(&tpl_sync->mutex_[i]);
@@ -1407,7 +1344,6 @@ void av2_tpl_dealloc(AV2TplRowMultiThreadSync *tpl_sync) {
       pthread_cond_destroy(&tpl_sync->cond_[i]);
     avm_free(tpl_sync->cond_);
   }
-#endif  // CONFIG_MULTITHREAD
 
   avm_free(tpl_sync->num_finished_cols);
   // clear the structure as the source of this call may be a resize in which
@@ -1419,23 +1355,19 @@ void av2_tpl_dealloc(AV2TplRowMultiThreadSync *tpl_sync) {
 void av2_tpl_alloc(AV2TplRowMultiThreadSync *tpl_sync, AV2_COMMON *cm,
                    int mb_rows) {
   tpl_sync->rows = mb_rows;
-#if CONFIG_MULTITHREAD
-  {
-    CHECK_MEM_ERROR(cm, tpl_sync->mutex_,
-                    avm_malloc(sizeof(*tpl_sync->mutex_) * mb_rows));
-    if (tpl_sync->mutex_) {
-      for (int i = 0; i < mb_rows; ++i)
-        pthread_mutex_init(&tpl_sync->mutex_[i], NULL);
-    }
-
-    CHECK_MEM_ERROR(cm, tpl_sync->cond_,
-                    avm_malloc(sizeof(*tpl_sync->cond_) * mb_rows));
-    if (tpl_sync->cond_) {
-      for (int i = 0; i < mb_rows; ++i)
-        pthread_cond_init(&tpl_sync->cond_[i], NULL);
-    }
+  CHECK_MEM_ERROR(cm, tpl_sync->mutex_,
+                  avm_malloc(sizeof(*tpl_sync->mutex_) * mb_rows));
+  if (tpl_sync->mutex_) {
+    for (int i = 0; i < mb_rows; ++i)
+      pthread_mutex_init(&tpl_sync->mutex_[i], NULL);
   }
-#endif  // CONFIG_MULTITHREAD
+
+  CHECK_MEM_ERROR(cm, tpl_sync->cond_,
+                  avm_malloc(sizeof(*tpl_sync->cond_) * mb_rows));
+  if (tpl_sync->cond_) {
+    for (int i = 0; i < mb_rows; ++i)
+      pthread_cond_init(&tpl_sync->cond_[i], NULL);
+  }
   CHECK_MEM_ERROR(cm, tpl_sync->num_finished_cols,
                   avm_malloc(sizeof(*tpl_sync->num_finished_cols) * mb_rows));
 
@@ -1574,17 +1506,13 @@ static int gm_mt_worker_hook(void *arg1, void *unused) {
   GlobalMotionThreadData *gm_thread_data =
       &mt_info->gm_sync.thread_data[thread_id];
   int cur_dir = job_info->thread_id_to_dir[thread_id];
-#if CONFIG_MULTITHREAD
   pthread_mutex_t *gm_mt_mutex_ = mt_info->gm_sync.mutex_;
-#endif
 
   while (1) {
     int ref_buf_idx = -1;
     int ref_frame_idx = -1;
 
-#if CONFIG_MULTITHREAD
     pthread_mutex_lock(gm_mt_mutex_);
-#endif
 
     // Populates ref_buf_idx(the reference frame type) for which global motion
     // estimation will be done.
@@ -1599,9 +1527,7 @@ static int gm_mt_worker_hook(void *arg1, void *unused) {
     // incremented in get_next_gm_job() and hence subtracting by 1.
     ref_frame_idx = job_info->next_frame_to_process[cur_dir] - 1;
 
-#if CONFIG_MULTITHREAD
     pthread_mutex_unlock(gm_mt_mutex_);
-#endif
 
     if (ref_buf_idx == -1) break;
 
@@ -1613,9 +1539,7 @@ static int gm_mt_worker_hook(void *arg1, void *unused) {
         gm_thread_data->motion_models, gm_thread_data->segment_map,
         gm_info->segment_map_w, gm_info->segment_map_h);
 
-#if CONFIG_MULTITHREAD
     pthread_mutex_lock(gm_mt_mutex_);
-#endif
     assert(ref_frame_idx != -1);
     // If global motion w.r.t. current ref frame is
     // INVALID/TRANSLATION/IDENTITY, skip the evaluation of global motion w.r.t
@@ -1627,9 +1551,7 @@ static int gm_mt_worker_hook(void *arg1, void *unused) {
         cpi->common.global_motion[ref_buf_idx].wmtype <= TRANSLATION)
       job_info->early_exit[cur_dir] = 1;
 
-#if CONFIG_MULTITHREAD
     pthread_mutex_unlock(gm_mt_mutex_);
-#endif
   }
   return 1;
 }
@@ -1878,7 +1800,6 @@ static int tip_mt_worker_hook(void *arg1, void *arg2) {
 // The worker threads and their buffers are those of the tile encoding, so they
 // exist once a frame has been encoded with them.
 static int tip_mt_num_workers(AV2_COMP *cpi) {
-#if CONFIG_MULTITHREAD
   MultiThreadInfo *const mt_info = &cpi->mt_info;
   if (!cpi->sf.hl_sf.enable_tip_mt) return 1;
   if (mt_info->workers == NULL || mt_info->tile_thr_data == NULL ||
@@ -1888,10 +1809,6 @@ static int tip_mt_num_workers(AV2_COMP *cpi) {
   num_workers = AVMMIN(num_workers, mt_info->num_enc_workers);
   num_workers = AVMMIN(num_workers, MAX_NUM_THREADS);
   return AVMMAX(num_workers, 1);
-#else
-  (void)cpi;
-  return 1;
-#endif  // CONFIG_MULTITHREAD
 }
 
 static void tip_mt_run(AV2_COMP *cpi, TipMtJob *job) {

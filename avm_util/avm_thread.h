@@ -24,17 +24,11 @@
 extern "C" {
 #endif
 
-#if CONFIG_MULTITHREAD
 #define MAX_NUM_THREADS 64
-#else
-#define MAX_NUM_THREADS 1
-#endif  // CONFIG_MULTITHREAD
 
 #if defined(__APPLE__)
 #define MIN_THREAD_STACK_SIZE (1 << 22)
 #endif  // __APPLE__
-
-#if CONFIG_MULTITHREAD
 
 #if defined(_WIN32) && !HAVE_PTHREAD_H
 #include <errno.h>    // NOLINT
@@ -309,8 +303,6 @@ static INLINE int pthread_cond_wait(pthread_cond_t *const condition,
 #define THREADFN void *
 #define THREAD_RETURN(val) val
 #endif
-
-#endif  // CONFIG_MULTITHREAD
 
 // State of the worker thread object
 typedef enum {

@@ -3109,11 +3109,9 @@ static avm_codec_err_t create_context_and_bufferpool(
   *p_buffer_pool = (BufferPool *)avm_calloc(1, sizeof(BufferPool));
   if (*p_buffer_pool == NULL) return AVM_CODEC_MEM_ERROR;
 
-#if CONFIG_MULTITHREAD
   if (pthread_mutex_init(&((*p_buffer_pool)->pool_mutex), NULL)) {
     return AVM_CODEC_MEM_ERROR;
   }
-#endif
   *p_cpi = av2_create_compressor(oxcf, *p_buffer_pool, frame_stats_buf, stage,
                                  num_lap_buffers, lap_lag_in_frames,
                                  stats_buf_context);
@@ -3203,9 +3201,7 @@ static avm_codec_err_t encoder_init(avm_codec_ctx_t *ctx) {
 static void destroy_context_and_bufferpool(AV2_COMP *cpi,
                                            BufferPool *buffer_pool) {
   av2_remove_compressor(cpi);
-#if CONFIG_MULTITHREAD
   if (buffer_pool) pthread_mutex_destroy(&buffer_pool->pool_mutex);
-#endif
   avm_free(buffer_pool);
 }
 

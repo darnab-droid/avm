@@ -71,10 +71,8 @@ typedef struct {
   // thread_data[i] stores the thread specific data for worker 'i'.
   GlobalMotionThreadData *thread_data;
 
-#if CONFIG_MULTITHREAD
   // Mutex lock used while dispatching jobs.
   pthread_mutex_t *mutex_;
-#endif
 
   // Width and height for which segment_map is allocated for each thread.
   int allocated_width;

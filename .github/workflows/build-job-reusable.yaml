@@ -110,9 +110,6 @@ jobs:
             decode-only)
               CMAKE_FLAGS="${CMAKE_FLAGS} -DCONFIG_AV2_ENCODER=0"
               ;;
-            no-thread)
-              CMAKE_FLAGS="${CMAKE_FLAGS} -DCONFIG_MULTITHREAD=0"
-              ;;
             no-webm)
               CMAKE_FLAGS="${CMAKE_FLAGS} -DCONFIG_WEBM_IO=0"
               ;;

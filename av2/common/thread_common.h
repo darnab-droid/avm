@@ -34,10 +34,8 @@ typedef struct AV2LfMTInfo {
 
 // Loopfilter row synchronization
 typedef struct AV2LfSyncData {
-#if CONFIG_MULTITHREAD
   pthread_mutex_t *mutex_[MAX_MB_PLANE];
   pthread_cond_t *cond_[MAX_MB_PLANE];
-#endif
   // Allocate memory to store the loop-filtered superblock index in each row.
   int *cur_sb_col[MAX_MB_PLANE];
   // The optimal sync_range for different resolution and platform should be
@@ -49,9 +47,7 @@ typedef struct AV2LfSyncData {
   LFWorkerData *lfdata;
   int num_workers;
 
-#if CONFIG_MULTITHREAD
   pthread_mutex_t *job_mutex;
-#endif
   AV2LfMTInfo *job_queue;
   int jobs_enqueued;
   int jobs_dequeued;
@@ -75,9 +71,7 @@ typedef struct CCSOWorkerData {
 typedef struct AV2CcsoSync {
   int rows;
   int num_workers;
-#if CONFIG_MULTITHREAD
   pthread_mutex_t *job_mutex;
-#endif
   // Row-based parallel ccso data
   CCSOWorkerData *ccsoworkerdata;
   // Job info
@@ -105,9 +99,7 @@ typedef struct TIPWorkerData {
 typedef struct AV2TipSync {
   int unit_blk_size;
   int num_workers;
-#if CONFIG_MULTITHREAD
   pthread_mutex_t *job_mutex;
-#endif
   // Job info
   AV2TIPMTInfo *job_queue;
   int job_queue_size;  // Number of jobs job_queue has room for.
@@ -138,9 +130,7 @@ typedef struct LoopRestorationWorkerData {
 typedef struct AV2LrSyncData {
   int rows;
   int num_workers;
-#if CONFIG_MULTITHREAD
   pthread_mutex_t *job_mutex;
-#endif
   // Row-based parallel loopfilter data
   LRWorkerData *lrworkerdata;
 
@@ -162,19 +152,15 @@ typedef struct AV2CdefWorker {
 
 // Structure to hold CDEF row synchronization data for multithreading.
 typedef struct AV2CdefRowSync {
-#if CONFIG_MULTITHREAD
   pthread_mutex_t *row_mutex_;  // Mutex for row synchronization
   pthread_cond_t *row_cond_;    // indicates row completion between threads
-#endif                          // CONFIG_MULTITHREAD
   int is_row_done;  // Flag to indicate if row processing is complete.
 } AV2CdefRowSync;
 
 // Structure to hold CDEF row multi-thread synchronization data.
 typedef struct AV2CdefSyncData {
-#if CONFIG_MULTITHREAD
   // Mutex lock used while dispatching jobs.
   pthread_mutex_t *mutex_;
-#endif  // CONFIG_MULTITHREAD
   // Data related to CDEF row mt sync information
   AV2CdefRowSync *cdef_row_mt;
   // Flag to indicate all blocks are processed and end of frame is reached

@@ -50,7 +50,6 @@ macro(setup_avm_install_targets)
         -DCMAKE_INSTALL_INCLUDEDIR=${CMAKE_INSTALL_INCLUDEDIR}
         -DCMAKE_INSTALL_LIBDIR=${CMAKE_INSTALL_LIBDIR}
         -DCMAKE_PROJECT_NAME=${CMAKE_PROJECT_NAME}
-        -DCONFIG_MULTITHREAD=${CONFIG_MULTITHREAD}
         -DHAVE_PTHREAD_H=${HAVE_PTHREAD_H} -P
         "${AVM_ROOT}/cmake/pkg_config.cmake"
       COMMENT "Writing avm.pc"

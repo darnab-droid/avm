@@ -230,6 +230,15 @@ avm_get_inline("INLINE")
 # Don't just check for pthread.h, but use the result of the full pthreads
 # including a linking check in FindThreads above.
 set(HAVE_PTHREAD_H ${CMAKE_USE_PTHREADS_INIT})
+
+# Threads are required. avm_util/avm_thread.h uses pthreads, or wraps the
+# Windows or OS/2 threading API.
+if(NOT HAVE_PTHREAD_H AND NOT WIN32 AND NOT CMAKE_SYSTEM_NAME STREQUAL "OS2")
+  message(
+    FATAL_ERROR
+      "No threading library found. libavm requires pthreads on this target.")
+endif()
+
 avm_check_source_compiles("unistd_check" "#include <unistd.h>" HAVE_UNISTD_H)
 
 if(NOT WIN32)

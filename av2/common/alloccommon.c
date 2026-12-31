@@ -112,7 +112,6 @@ static INLINE void free_cdef_bufs(uint16_t **const colbuf,
 static INLINE void free_cdef_row_sync(AV2CdefRowSync **cdef_row_mt,
                                       const int num_mi_rows) {
   if (*cdef_row_mt == NULL) return;
-#if CONFIG_MULTITHREAD
   for (int row_idx = 0; row_idx < num_mi_rows; row_idx++) {
     if ((*cdef_row_mt)[row_idx].row_mutex_ != NULL) {
       pthread_mutex_destroy((*cdef_row_mt)[row_idx].row_mutex_);
@@ -123,9 +122,6 @@ static INLINE void free_cdef_row_sync(AV2CdefRowSync **cdef_row_mt,
       avm_free((*cdef_row_mt)[row_idx].row_cond_);
     }
   }
-#else
-  (void)num_mi_rows;
-#endif  // CONFIG_MULTITHREAD
   avm_free(*cdef_row_mt);
   *cdef_row_mt = NULL;
 }
@@ -190,7 +186,6 @@ static INLINE void alloc_cdef_row_sync(AV2_COMMON *const cm,
 
   CHECK_MEM_ERROR(cm, *cdef_row_mt,
                   avm_calloc(num_mi_rows, sizeof(**cdef_row_mt)));
-#if CONFIG_MULTITHREAD
   for (int row_idx = 0; row_idx < num_mi_rows; row_idx++) {
     CHECK_MEM_ERROR(cm, (*cdef_row_mt)[row_idx].row_mutex_,
                     avm_malloc(sizeof(*(*cdef_row_mt)[row_idx].row_mutex_)));
@@ -200,7 +195,6 @@ static INLINE void alloc_cdef_row_sync(AV2_COMMON *const cm,
                     avm_malloc(sizeof(*(*cdef_row_mt)[row_idx].row_cond_)));
     pthread_cond_init((*cdef_row_mt)[row_idx].row_cond_, NULL);
   }
-#endif  // CONFIG_MULTITHREAD
 }
 
 void av2_alloc_cdef_buffers(AV2_COMMON *const cm,

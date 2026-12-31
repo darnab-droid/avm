@@ -1660,7 +1660,6 @@ typedef struct {
  * \brief Encoder parameters for synchronization of row based multi-threading
  */
 typedef struct {
-#if CONFIG_MULTITHREAD
   /**
    * \name Synchronization objects for top-right dependency.
    */
@@ -1668,7 +1667,6 @@ typedef struct {
   pthread_mutex_t *mutex_; /*!< Mutex lock object */
   pthread_cond_t *cond_;   /*!< Condition variable */
   /**@}*/
-#endif  // CONFIG_MULTITHREAD
   /*!
    * Buffer to store the superblock whose encoding is complete.
    * cur_col[i] stores the number of superblocks which finished encoding in the
@@ -1824,12 +1822,10 @@ typedef struct {
    */
   bool row_mt_exit;
 
-#if CONFIG_MULTITHREAD
   /*!
    * Mutex lock used while dispatching jobs.
    */
   pthread_mutex_t *mutex_;
-#endif
 
   /**
    * \name Row synchronization related function pointers.

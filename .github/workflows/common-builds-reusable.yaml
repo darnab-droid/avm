@@ -40,7 +40,6 @@ jobs:
           - rtcd
           - encode-only
           - decode-only
-          - no-thread
           - no-webm
           - inspection-accounting
           - no-examples
@@ -64,7 +63,6 @@ jobs:
           - rtcd
           - encode-only
           - decode-only
-          - no-thread
           - no-webm
           - inspection-accounting
           - nasm
@@ -124,7 +122,6 @@ jobs:
           - rtcd
           - encode-only
           - decode-only
-          - no-thread
           - no-webm
           - inspection-accounting
           - nasm
@@ -151,7 +148,6 @@ jobs:
           - rtcd
           - encode-only
           - decode-only
-          - no-thread
           - no-webm
           - inspection-accounting
           - no-examples
@@ -176,7 +172,6 @@ jobs:
           - rtcd
           - encode-only
           - decode-only
-          - no-thread
           - no-webm
           - inspection-accounting
           - no-examples
@@ -201,7 +196,6 @@ jobs:
           - rtcd
           - encode-only
           - decode-only
-          - no-thread
           - no-webm
           - inspection-accounting
           - nasm
@@ -227,7 +221,6 @@ jobs:
           - rtcd
           - encode-only
           - decode-only
-          - no-thread
           - no-webm
           - inspection-accounting
           - nasm
@@ -252,7 +245,6 @@ jobs:
           - rtcd
           - encode-only
           - decode-only
-          - no-thread
           - no-webm
           - inspection-accounting
           - nasm

@@ -39,7 +39,7 @@
  * by the call to foo().
  */
 
-#if CONFIG_MULTITHREAD && defined(_WIN32)
+#if defined(_WIN32)
 #include <windows.h>
 /* Declare a per-compilation-unit state variable to track the progress
  * of calling func() only once. This must be at global scope because
@@ -59,7 +59,7 @@ static void avm_once(void (*func)(void)) {
   InitOnceComplete(&avm_init_once, 0, NULL);
 }
 
-#elif CONFIG_MULTITHREAD && defined(__OS2__)
+#elif defined(__OS2__)
 #define INCL_DOS
 #include <os2.h>
 static void avm_once(void (*func)(void)) {
@@ -82,7 +82,7 @@ static void avm_once(void (*func)(void)) {
   DosExitCritSec();
 }
 
-#elif CONFIG_MULTITHREAD && HAVE_PTHREAD_H
+#elif HAVE_PTHREAD_H
 #include <pthread.h>
 static void avm_once(void (*func)(void)) {
   static pthread_once_t lock = PTHREAD_ONCE_INIT;

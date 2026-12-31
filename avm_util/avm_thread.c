@@ -27,8 +27,6 @@
 #include "avm_mem/avm_mem.h"
 #include "avm_util/avm_thread.h"
 
-#if CONFIG_MULTITHREAD
-
 struct AVxWorkerImpl {
   pthread_mutex_t mutex_;
   pthread_cond_t condition_;
@@ -104,8 +102,6 @@ static void change_state(AVxWorker *const worker, AVxWorkerStatus new_status) {
   pthread_mutex_unlock(&worker->impl_->mutex_);
 }
 
-#endif  // CONFIG_MULTITHREAD
-
 //------------------------------------------------------------------------------
 
 static void init(AVxWorker *const worker) {
@@ -114,9 +110,7 @@ static void init(AVxWorker *const worker) {
 }
 
 static int sync(AVxWorker *const worker) {
-#if CONFIG_MULTITHREAD
   change_state(worker, OK);
-#endif
   assert(worker->status_ <= OK);
   return !worker->had_error;
 }
@@ -125,7 +119,6 @@ static int reset(AVxWorker *const worker) {
   int ok = 1;
   worker->had_error = 0;
   if (worker->status_ < OK) {
-#if CONFIG_MULTITHREAD
     worker->impl_ = (AVxWorkerImpl *)avm_calloc(1, sizeof(*worker->impl_));
     if (worker->impl_ == NULL) {
       return 0;
@@ -164,9 +157,6 @@ static int reset(AVxWorker *const worker) {
       worker->impl_ = NULL;
       return 0;
     }
-#else
-    worker->status_ = OK;
-#endif
   } else if (worker->status_ > OK) {
     ok = sync(worker);
   }
@@ -180,16 +170,9 @@ static void execute(AVxWorker *const worker) {
   }
 }
 
-static void launch(AVxWorker *const worker) {
-#if CONFIG_MULTITHREAD
-  change_state(worker, WORK);
-#else
-  execute(worker);
-#endif
-}
+static void launch(AVxWorker *const worker) { change_state(worker, WORK); }
 
 static void end(AVxWorker *const worker) {
-#if CONFIG_MULTITHREAD
   if (worker->impl_ != NULL) {
     change_state(worker, NOT_OK);
     pthread_join(worker->impl_->thread_, NULL);
@@ -198,10 +181,6 @@ static void end(AVxWorker *const worker) {
     avm_free(worker->impl_);
     worker->impl_ = NULL;
   }
-#else
-  worker->status_ = NOT_OK;
-  assert(worker->impl_ == NULL);
-#endif
   assert(worker->status_ == NOT_OK);
 }
 

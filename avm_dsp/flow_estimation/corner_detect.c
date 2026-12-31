@@ -33,9 +33,7 @@ CornerList *av2_alloc_corner_list(void) {
   }
 
   corners->valid = false;
-#if CONFIG_MULTITHREAD
   pthread_mutex_init(&corners->mutex, NULL);
-#endif  // CONFIG_MULTITHREAD
   return corners;
 }
 
@@ -120,9 +118,7 @@ bool av2_compute_corner_list(const YV12_BUFFER_CONFIG *frame, int bit_depth,
                              int downsample_level, CornerList *corners) {
   assert(corners);
 
-#if CONFIG_MULTITHREAD
   pthread_mutex_lock(&corners->mutex);
-#endif  // CONFIG_MULTITHREAD
 
   if (!corners->valid) {
     corners->valid =
@@ -130,9 +126,7 @@ bool av2_compute_corner_list(const YV12_BUFFER_CONFIG *frame, int bit_depth,
   }
   bool valid = corners->valid;
 
-#if CONFIG_MULTITHREAD
   pthread_mutex_unlock(&corners->mutex);
-#endif  // CONFIG_MULTITHREAD
   return valid;
 }
 
@@ -150,15 +144,11 @@ bool avm_is_corner_list_valid(CornerList *corners) {
   // before reading or writing the "valid" flag, and hold it while computing
   // the pyramid, to ensure proper behaviour if multiple threads call this
   // function simultaneously
-#if CONFIG_MULTITHREAD
   pthread_mutex_lock(&corners->mutex);
-#endif  // CONFIG_MULTITHREAD
 
   bool valid = corners->valid;
 
-#if CONFIG_MULTITHREAD
   pthread_mutex_unlock(&corners->mutex);
-#endif  // CONFIG_MULTITHREAD
 
   return valid;
 }
@@ -166,21 +156,15 @@ bool avm_is_corner_list_valid(CornerList *corners) {
 
 void av2_invalidate_corner_list(CornerList *corners) {
   if (corners) {
-#if CONFIG_MULTITHREAD
     pthread_mutex_lock(&corners->mutex);
-#endif  // CONFIG_MULTITHREAD
     corners->valid = false;
-#if CONFIG_MULTITHREAD
     pthread_mutex_unlock(&corners->mutex);
-#endif  // CONFIG_MULTITHREAD
   }
 }
 
 void av2_free_corner_list(CornerList *corners) {
   if (corners) {
-#if CONFIG_MULTITHREAD
     pthread_mutex_destroy(&corners->mutex);
-#endif  // CONFIG_MULTITHREAD
     avm_free(corners);
   }
 }

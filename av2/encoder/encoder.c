@@ -2105,7 +2105,6 @@ void av2_remove_compressor(AV2_COMP *cpi) {
   free_gdf_stripe_bufs(cpi);
 
   MultiThreadInfo *const mt_info = &cpi->mt_info;
-#if CONFIG_MULTITHREAD
   pthread_mutex_t *const enc_row_mt_mutex_ = mt_info->enc_row_mt.mutex_;
   pthread_mutex_t *const gm_mt_mutex_ = mt_info->gm_sync.mutex_;
   if (enc_row_mt_mutex_ != NULL) {
@@ -2116,7 +2115,6 @@ void av2_remove_compressor(AV2_COMP *cpi) {
     pthread_mutex_destroy(gm_mt_mutex_);
     avm_free(gm_mt_mutex_);
   }
-#endif
   av2_row_mt_mem_dealloc(cpi);
   if (cpi->compressor_stage != LAP_STAGE) {
     avm_free(mt_info->tile_thr_data);
@@ -3056,10 +3054,8 @@ typedef struct {
   /*!\brief Gathers the search errors when set, otherwise the jobs filter the
    * frame */
   GdfSearchErrors *errors;
-#if CONFIG_MULTITHREAD
   /*!\brief Guards next_job */
   pthread_mutex_t mutex;
-#endif
 } GdfJobQueue;
 
 // Runs the GDF jobs of the queue until none are left. It must not raise errors.
@@ -3067,13 +3063,9 @@ static int gdf_job_worker(void *arg1, void *arg2) {
   GdfJobQueue *queue = (GdfJobQueue *)arg1;
   GdfStripeBuf *sb = (GdfStripeBuf *)arg2;
   while (1) {
-#if CONFIG_MULTITHREAD
     pthread_mutex_lock(&queue->mutex);
-#endif
     const int i = queue->next_job++;
-#if CONFIG_MULTITHREAD
     pthread_mutex_unlock(&queue->mutex);
-#endif
     if (i >= queue->num_jobs) break;
     if (queue->errors) {
       gdf_search_job(queue->cpi, sb, queue->rows, &queue->jobs[i],
@@ -3116,17 +3108,13 @@ static void gdf_run_jobs(AV2_COMP *cpi, GdfStripeBuf *bufs, int num_bufs,
   queue.errors = errors;
 
   // The worker always locks the mutex, so it is set up even for one worker.
-#if CONFIG_MULTITHREAD
   pthread_mutex_init(&queue.mutex, NULL);
-#endif
   // With BRU the filter can raise errors, so it must run on one thread.
   assert(num_bufs <= 1 || !cpi->oxcf.tool_cfg.enable_bru);
   const int num_workers = AVMMIN(num_bufs, queue.num_jobs);
   const int ok = av2_run_workers(cpi->mt_info.workers, num_workers,
                                  gdf_job_worker, &queue, bufs, sizeof(*bufs));
-#if CONFIG_MULTITHREAD
   pthread_mutex_destroy(&queue.mutex);
-#endif
   avm_free(queue.jobs);
   if (!ok) avm_internal_error(&cm->error, AVM_CODEC_ERROR, "GDF job failed");
 }

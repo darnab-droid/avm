@@ -205,9 +205,7 @@ ImagePyramid *avm_alloc_pyramid(int width, int height) {
     layer->buffer = pyr->buffer_alloc + layer_offsets[level];
   }
 
-#if CONFIG_MULTITHREAD
   pthread_mutex_init(&pyr->mutex, NULL);
-#endif  // CONFIG_MULTITHREAD
 
   avm_free(layer_offsets);
   return pyr;
@@ -357,9 +355,7 @@ int avm_compute_pyramid(const YV12_BUFFER_CONFIG *frame, int bit_depth,
   // before reading or writing the filled_levels field, and hold it while
   // computing any additional pyramid levels, to ensure proper behaviour
   // when multithreading is used
-#if CONFIG_MULTITHREAD
   pthread_mutex_lock(&pyr->mutex);
-#endif  // CONFIG_MULTITHREAD
 
   n_levels = AVMMIN(n_levels, pyr->max_levels);
   int result = n_levels;
@@ -372,9 +368,7 @@ int avm_compute_pyramid(const YV12_BUFFER_CONFIG *frame, int bit_depth,
   // levels are guaranteed to be valid, and can be safely read from without
   // holding the mutex any further
   assert(IMPLIES(result >= 0, pyr->filled_levels >= n_levels));
-#if CONFIG_MULTITHREAD
   pthread_mutex_unlock(&pyr->mutex);
-#endif  // CONFIG_MULTITHREAD
   return result;
 }
 
@@ -396,15 +390,11 @@ bool avm_is_pyramid_valid(ImagePyramid *pyr, int n_levels) {
   // Per the comments in the ImagePyramid struct, we must take this mutex
   // before reading or writing the filled_levels field, to ensure proper
   // behaviour when multithreading is used
-#if CONFIG_MULTITHREAD
   pthread_mutex_lock(&pyr->mutex);
-#endif  // CONFIG_MULTITHREAD
 
   bool result = (pyr->filled_levels >= n_levels);
 
-#if CONFIG_MULTITHREAD
   pthread_mutex_unlock(&pyr->mutex);
-#endif  // CONFIG_MULTITHREAD
 
   return result;
 }
@@ -414,22 +404,16 @@ bool avm_is_pyramid_valid(ImagePyramid *pyr, int n_levels) {
 // This must be done whenever the corresponding frame buffer is reused
 void avm_invalidate_pyramid(ImagePyramid *pyr) {
   if (pyr) {
-#if CONFIG_MULTITHREAD
     pthread_mutex_lock(&pyr->mutex);
-#endif  // CONFIG_MULTITHREAD
     pyr->filled_levels = 0;
-#if CONFIG_MULTITHREAD
     pthread_mutex_unlock(&pyr->mutex);
-#endif  // CONFIG_MULTITHREAD
   }
 }
 
 // Release the memory associated with a pyramid
 void avm_free_pyramid(ImagePyramid *pyr) {
   if (pyr) {
-#if CONFIG_MULTITHREAD
     pthread_mutex_destroy(&pyr->mutex);
-#endif  // CONFIG_MULTITHREAD
     avm_free(pyr->buffer_alloc);
     avm_free(pyr->layers);
     avm_free(pyr);

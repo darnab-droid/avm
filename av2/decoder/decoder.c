@@ -370,12 +370,10 @@ AV2Decoder *av2_decoder_create(BufferPool *const pool) {
 
 void av2_dealloc_dec_jobs(struct AV2DecTileMTData *tile_mt_info) {
   if (tile_mt_info != NULL) {
-#if CONFIG_MULTITHREAD
     if (tile_mt_info->job_mutex != NULL) {
       pthread_mutex_destroy(tile_mt_info->job_mutex);
       avm_free(tile_mt_info->job_mutex);
     }
-#endif
     avm_free(tile_mt_info->job_queue);
     // clear the structure as the source of this call may be a resize in which
     // case this call will be followed by an _alloc() which may fail.
@@ -411,7 +409,6 @@ void av2_decoder_remove(AV2Decoder *pbi) {
     AVxWorker *const worker = &pbi->tile_workers[i];
     avm_get_worker_interface()->end(worker);
   }
-#if CONFIG_MULTITHREAD
   if (pbi->row_mt_mutex_ != NULL) {
     pthread_mutex_destroy(pbi->row_mt_mutex_);
     avm_free(pbi->row_mt_mutex_);
@@ -420,7 +417,6 @@ void av2_decoder_remove(AV2Decoder *pbi) {
     pthread_cond_destroy(pbi->row_mt_cond_);
     avm_free(pbi->row_mt_cond_);
   }
-#endif
   for (i = 0; i < pbi->allocated_tiles; i++) {
     TileDataDec *const tile_data = pbi->tile_data + i;
     av2_dec_row_mt_dealloc(&tile_data->dec_row_mt_sync);

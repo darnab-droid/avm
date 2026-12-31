@@ -154,10 +154,8 @@ typedef struct AV2DecRowMTJobInfo {
 } AV2DecRowMTJobInfo;
 
 typedef struct AV2DecRowMTSyncData {
-#if CONFIG_MULTITHREAD
   pthread_mutex_t *mutex_;
   pthread_cond_t *cond_;
-#endif
   int allocated_sb_rows;
   int *cur_sb_col;
   int sync_range;
@@ -216,9 +214,7 @@ typedef struct TileJobsDec {
 } TileJobsDec;
 
 typedef struct AV2DecTileMTData {
-#if CONFIG_MULTITHREAD
   pthread_mutex_t *job_mutex;
-#endif
   TileJobsDec *job_queue;
   int jobs_enqueued;
   int jobs_dequeued;
@@ -429,10 +425,8 @@ typedef struct AV2Decoder {
 
   int allocated_row_mt_sync_rows;
 
-#if CONFIG_MULTITHREAD
   pthread_mutex_t *row_mt_mutex_;
   pthread_cond_t *row_mt_cond_;
-#endif
 
   AV2DecRowMTInfo frame_row_mt_info;
   avm_metadata_array_t *metadata;

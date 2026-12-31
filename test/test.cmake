@@ -159,14 +159,12 @@ if(NOT BUILD_SHARED_LIBS)
       "${AVM_ROOT}/test/tile_config_test.cc"
       "${AVM_ROOT}/test/tile_independence_test.cc")
 
-    if(CONFIG_MULTITHREAD)
-      list(
-        APPEND
-        AVM_UNIT_TEST_COMMON_SOURCES
-        "${AVM_ROOT}/test/decode_multithreaded_test.cc"
-        "${AVM_ROOT}/test/encoder_frame_mt_test.cc"
-        "${AVM_ROOT}/test/ethread_test.cc")
-    endif()
+    list(
+      APPEND
+      AVM_UNIT_TEST_COMMON_SOURCES
+      "${AVM_ROOT}/test/decode_multithreaded_test.cc"
+      "${AVM_ROOT}/test/encoder_frame_mt_test.cc"
+      "${AVM_ROOT}/test/ethread_test.cc")
   endif()
 
   list(APPEND AVM_UNIT_TEST_COMMON_INTRIN_NEON
@@ -202,10 +200,8 @@ if(NOT BUILD_SHARED_LIBS)
          "${AVM_ROOT}/test/simd_avx2_test.cc")
   endif()
 
-  if(CONFIG_MULTITHREAD)
-    list(APPEND AVM_UNIT_TEST_DECODER_SOURCES
-         "${AVM_ROOT}/test/grain_synthesis_race_test.cc")
-  endif()
+  list(APPEND AVM_UNIT_TEST_DECODER_SOURCES
+       "${AVM_ROOT}/test/grain_synthesis_race_test.cc")
 
   list(
     APPEND
@@ -312,7 +308,7 @@ if(ENABLE_TESTS)
   target_compile_features(avm_gtest PUBLIC cxx_std_17)
   if(MSVC OR WIN32)
     target_compile_definitions(avm_gtest PRIVATE GTEST_OS_WINDOWS=1)
-  elseif(CONFIG_MULTITHREAD AND CMAKE_USE_PTHREADS_INIT)
+  elseif(CMAKE_USE_PTHREADS_INIT)
     target_compile_definitions(avm_gtest PRIVATE GTEST_HAS_PTHREAD=1)
   else()
     target_compile_definitions(avm_gtest PRIVATE GTEST_HAS_PTHREAD=0)

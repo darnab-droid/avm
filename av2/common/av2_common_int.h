@@ -406,9 +406,7 @@ typedef struct BufferPool {
   // TODO(hkuang): Try to use atomic variable instead of locking the whole pool.
   // TODO(wtc): Remove this. See
   // https://chromium-review.googlesource.com/c/webm/libvpx/+/560630.
-#if CONFIG_MULTITHREAD
   pthread_mutex_t pool_mutex;
-#endif
 
   // Private data associated with the frame buffer callbacks.
   void *cb_priv;
@@ -3064,19 +3062,11 @@ int get_ccso_unit_size_log2_adaptive_tile(const AV2_COMMON *cm);
 // TODO(hkuang): Don't need to lock the whole pool after implementing atomic
 // frame reference count.
 static void lock_buffer_pool(BufferPool *const pool) {
-#if CONFIG_MULTITHREAD
   pthread_mutex_lock(&pool->pool_mutex);
-#else
-  (void)pool;
-#endif
 }
 
 static void unlock_buffer_pool(BufferPool *const pool) {
-#if CONFIG_MULTITHREAD
   pthread_mutex_unlock(&pool->pool_mutex);
-#else
-  (void)pool;
-#endif
 }
 
 static INLINE YV12_BUFFER_CONFIG *get_ref_frame(AV2_COMMON *cm, int index) {

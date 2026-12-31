@@ -108,10 +108,6 @@ typedef struct avm_codec_dec_cfg {
  * function directly, to ensure that the ABI version number parameter
  * is properly initialized.
  *
- * If the library was configured with cmake -DCONFIG_MULTITHREAD=0, this
- * call is not thread safe and should be guarded with a lock if being used
- * in a multithreaded context.
- *
  * \param[in]    ctx     Pointer to this instance's context.
  * \param[in]    iface   Pointer to the algorithm interface to use.
  * \param[in]    cfg     Configuration to use, if known. May be NULL.

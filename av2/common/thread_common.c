@@ -45,35 +45,29 @@ static INLINE int get_sync_range(int width) {
 static void loop_filter_alloc(AV2LfSync *lf_sync, AV2_COMMON *cm, int rows,
                               int width, int num_workers) {
   lf_sync->rows = rows;
-#if CONFIG_MULTITHREAD
-  {
-    int i, j;
-
-    for (j = 0; j < MAX_MB_PLANE; j++) {
-      CHECK_MEM_ERROR(cm, lf_sync->mutex_[j],
-                      avm_malloc(sizeof(*(lf_sync->mutex_[j])) * rows));
-      if (lf_sync->mutex_[j]) {
-        for (i = 0; i < rows; ++i) {
-          pthread_mutex_init(&lf_sync->mutex_[j][i], NULL);
-        }
-      }
-
-      CHECK_MEM_ERROR(cm, lf_sync->cond_[j],
-                      avm_malloc(sizeof(*(lf_sync->cond_[j])) * rows));
-      if (lf_sync->cond_[j]) {
-        for (i = 0; i < rows; ++i) {
-          pthread_cond_init(&lf_sync->cond_[j][i], NULL);
-        }
+  for (int j = 0; j < MAX_MB_PLANE; j++) {
+    CHECK_MEM_ERROR(cm, lf_sync->mutex_[j],
+                    avm_malloc(sizeof(*(lf_sync->mutex_[j])) * rows));
+    if (lf_sync->mutex_[j]) {
+      for (int i = 0; i < rows; ++i) {
+        pthread_mutex_init(&lf_sync->mutex_[j][i], NULL);
       }
     }
 
-    CHECK_MEM_ERROR(cm, lf_sync->job_mutex,
-                    avm_malloc(sizeof(*(lf_sync->job_mutex))));
-    if (lf_sync->job_mutex) {
-      pthread_mutex_init(lf_sync->job_mutex, NULL);
+    CHECK_MEM_ERROR(cm, lf_sync->cond_[j],
+                    avm_malloc(sizeof(*(lf_sync->cond_[j])) * rows));
+    if (lf_sync->cond_[j]) {
+      for (int i = 0; i < rows; ++i) {
+        pthread_cond_init(&lf_sync->cond_[j][i], NULL);
+      }
     }
   }
-#endif  // CONFIG_MULTITHREAD
+
+  CHECK_MEM_ERROR(cm, lf_sync->job_mutex,
+                  avm_malloc(sizeof(*(lf_sync->job_mutex))));
+  if (lf_sync->job_mutex) {
+    pthread_mutex_init(lf_sync->job_mutex, NULL);
+  }
   CHECK_MEM_ERROR(cm, lf_sync->lfdata,
                   avm_malloc(num_workers * sizeof(*(lf_sync->lfdata))));
   lf_sync->num_workers = num_workers;
@@ -93,7 +87,6 @@ static void loop_filter_alloc(AV2LfSync *lf_sync, AV2_COMMON *cm, int rows,
 void av2_loop_filter_dealloc(AV2LfSync *lf_sync) {
   if (lf_sync != NULL) {
     int j;
-#if CONFIG_MULTITHREAD
     int i;
     for (j = 0; j < MAX_MB_PLANE; j++) {
       if (lf_sync->mutex_[j] != NULL) {
@@ -113,7 +106,6 @@ void av2_loop_filter_dealloc(AV2LfSync *lf_sync) {
       pthread_mutex_destroy(lf_sync->job_mutex);
       avm_free(lf_sync->job_mutex);
     }
-#endif  // CONFIG_MULTITHREAD
     avm_free(lf_sync->lfdata);
     for (j = 0; j < MAX_MB_PLANE; j++) {
       avm_free(lf_sync->cur_sb_col[j]);
@@ -143,32 +135,24 @@ static void loop_filter_data_reset(LFWorkerData *lf_data,
 void av2_alloc_cdef_sync(AV2_COMMON *const cm, AV2CdefSync *cdef_sync,
                          int num_workers) {
   if (num_workers < 1) return;
-#if CONFIG_MULTITHREAD
   if (cdef_sync->mutex_ == NULL) {
     CHECK_MEM_ERROR(cm, cdef_sync->mutex_,
                     avm_malloc(sizeof(*(cdef_sync->mutex_))));
     if (cdef_sync->mutex_) pthread_mutex_init(cdef_sync->mutex_, NULL);
   }
-#else
-  (void)cm;
-  (void)cdef_sync;
-#endif  // CONFIG_MULTITHREAD
 }
 
 void av2_free_cdef_sync(AV2CdefSync *cdef_sync) {
   if (cdef_sync == NULL) return;
-#if CONFIG_MULTITHREAD
   if (cdef_sync->mutex_ != NULL) {
     pthread_mutex_destroy(cdef_sync->mutex_);
     avm_free(cdef_sync->mutex_);
   }
-#endif  // CONFIG_MULTITHREAD
 }
 
 // Wait for the previous row to complete in cdef row multi-thread.
 static INLINE void cdef_row_mt_sync_read(AV2CdefSync *cdef_sync, int row) {
   if (!row) return;
-#if CONFIG_MULTITHREAD
   AV2CdefRowSync *cdef_row_mt = cdef_sync->cdef_row_mt;
   pthread_mutex_lock(cdef_row_mt[row - 1].row_mutex_);
   while (cdef_row_mt[row - 1].is_row_done != 1)
@@ -176,28 +160,19 @@ static INLINE void cdef_row_mt_sync_read(AV2CdefSync *cdef_sync, int row) {
                       cdef_row_mt[row - 1].row_mutex_);
   cdef_row_mt[row - 1].is_row_done = 0;
   pthread_mutex_unlock(cdef_row_mt[row - 1].row_mutex_);
-#else
-  (void)cdef_sync;
-#endif  // CONFIG_MULTITHREAD
 }
 
 // Signals current CDEF row has completed its processing to other threads.
 static INLINE void cdef_row_mt_sync_write(AV2CdefSync *cdef_sync, int row) {
-#if CONFIG_MULTITHREAD
   AV2CdefRowSync *cdef_row_mt = cdef_sync->cdef_row_mt;
   pthread_mutex_lock(cdef_row_mt[row].row_mutex_);
   pthread_cond_signal(cdef_row_mt[row].row_cond_);
   cdef_row_mt[row].is_row_done = 1;
   pthread_mutex_unlock(cdef_row_mt[row].row_mutex_);
-#else
-  (void)cdef_sync;
-  (void)row;
-#endif  // CONFIG_MULTITHREAD
 }
 
 static INLINE void sync_read(AV2LfSync *const lf_sync, int r, int c,
                              int plane) {
-#if CONFIG_MULTITHREAD
   const int nsync = lf_sync->sync_range;
 
   if (r && !(c & (nsync - 1))) {
@@ -209,17 +184,10 @@ static INLINE void sync_read(AV2LfSync *const lf_sync, int r, int c,
     }
     pthread_mutex_unlock(mutex);
   }
-#else
-  (void)lf_sync;
-  (void)r;
-  (void)c;
-  (void)plane;
-#endif  // CONFIG_MULTITHREAD
 }
 
 static INLINE void sync_write(AV2LfSync *const lf_sync, int r, int c,
                               const int sb_cols, int plane) {
-#if CONFIG_MULTITHREAD
   const int nsync = lf_sync->sync_range;
   int cur;
   // Only signal when there are enough filtered SB for next row to run.
@@ -240,13 +208,6 @@ static INLINE void sync_write(AV2LfSync *const lf_sync, int r, int c,
     pthread_cond_broadcast(&lf_sync->cond_[plane][r]);
     pthread_mutex_unlock(&lf_sync->mutex_[plane][r]);
   }
-#else
-  (void)lf_sync;
-  (void)r;
-  (void)c;
-  (void)sb_cols;
-  (void)plane;
-#endif  // CONFIG_MULTITHREAD
 }
 
 static void enqueue_lf_jobs(AV2LfSync *lf_sync, AV2_COMMON *cm, int start,
@@ -280,7 +241,6 @@ static void enqueue_lf_jobs(AV2LfSync *lf_sync, AV2_COMMON *cm, int start,
 static AV2LfMTInfo *get_lf_job_info(AV2LfSync *lf_sync) {
   AV2LfMTInfo *cur_job_info = NULL;
 
-#if CONFIG_MULTITHREAD
   pthread_mutex_lock(lf_sync->job_mutex);
 
   if (lf_sync->jobs_dequeued < lf_sync->jobs_enqueued) {
@@ -289,9 +249,6 @@ static AV2LfMTInfo *get_lf_job_info(AV2LfSync *lf_sync) {
   }
 
   pthread_mutex_unlock(lf_sync->job_mutex);
-#else
-  (void)lf_sync;
-#endif
 
   return cur_job_info;
 }
@@ -452,13 +409,11 @@ static INLINE void ccso_data_reset(CCSOWorkerData *ccsoworkerdata,
 static void ccso_filter_alloc(AV2CcsoSync *ccso_sync, AV2_COMMON *cm, int rows,
                               int num_workers) {
   ccso_sync->rows = rows;
-#if CONFIG_MULTITHREAD
   CHECK_MEM_ERROR(cm, ccso_sync->job_mutex,
                   avm_malloc(sizeof(*(ccso_sync->job_mutex))));
   if (ccso_sync->job_mutex) {
     pthread_mutex_init(ccso_sync->job_mutex, NULL);
   }
-#endif  // CONFIG_MULTITHREAD
   CHECK_MEM_ERROR(
       cm, ccso_sync->ccsoworkerdata,
       avm_malloc(num_workers * sizeof(*(ccso_sync->ccsoworkerdata))));
@@ -471,12 +426,10 @@ static void ccso_filter_alloc(AV2CcsoSync *ccso_sync, AV2_COMMON *cm, int rows,
 // Deallocate ccso synchronization related mutex and data
 void av2_ccso_filter_dealloc(AV2CcsoSync *ccso_sync) {
   if (ccso_sync != NULL) {
-#if CONFIG_MULTITHREAD
     if (ccso_sync->job_mutex != NULL) {
       pthread_mutex_destroy(ccso_sync->job_mutex);
       avm_free(ccso_sync->job_mutex);
     }
-#endif  // CONFIG_MULTITHREAD
     avm_free(ccso_sync->ccsoworkerdata);
 
     avm_free(ccso_sync->job_queue);
@@ -556,16 +509,12 @@ static void enqueue_ccso_jobs(AV2CcsoSync *ccso_sync, AV2_COMMON *cm,
 static AV2CCSOMTInfo *get_ccso_job_info(AV2CcsoSync *ccso_sync) {
   AV2CCSOMTInfo *cur_job_info = NULL;
 
-#if CONFIG_MULTITHREAD
   pthread_mutex_lock(ccso_sync->job_mutex);
   if (ccso_sync->jobs_dequeued < ccso_sync->jobs_enqueued) {
     cur_job_info = ccso_sync->job_queue + ccso_sync->jobs_dequeued;
     ccso_sync->jobs_dequeued++;
   }
   pthread_mutex_unlock(ccso_sync->job_mutex);
-#else
-  (void)ccso_sync;
-#endif
   return cur_job_info;
 }
 
@@ -693,16 +642,12 @@ void av2_ccso_frame_mt(YV12_BUFFER_CONFIG *frame, AV2_COMMON *cm,
 static AV2TIPMTInfo *get_tip_job_info(AV2TipSync *const tip_sync) {
   AV2TIPMTInfo *cur_job_info = NULL;
 
-#if CONFIG_MULTITHREAD
   pthread_mutex_lock(tip_sync->job_mutex);
   if (tip_sync->jobs_dequeued < tip_sync->jobs_enqueued) {
     cur_job_info = tip_sync->job_queue + tip_sync->jobs_dequeued;
     tip_sync->jobs_dequeued++;
   }
   pthread_mutex_unlock(tip_sync->job_mutex);
-#else
-  (void)tip_sync;
-#endif
   return cur_job_info;
 }
 
@@ -761,12 +706,10 @@ static void enqueue_tip_jobs(AV2TipSync *const tip_sync, int mvs_rows,
 // Deallocate TIP synchronization related mutex and data
 void av2_tip_dealloc(AV2TipSync *const tip_sync) {
   if (tip_sync != NULL) {
-#if CONFIG_MULTITHREAD
     if (tip_sync->job_mutex != NULL) {
       pthread_mutex_destroy(tip_sync->job_mutex);
       avm_free(tip_sync->job_mutex);
     }
-#endif  // CONFIG_MULTITHREAD
 
     avm_free(tip_sync->job_queue);
     // clear the structure as the source of this call may be a resize in which
@@ -780,13 +723,11 @@ static void tip_alloc(AV2TipSync *const tip_sync, AV2_COMMON *cm,
                       int num_workers, int mvs_rows, int unit_blk_size,
                       int step) {
   tip_sync->unit_blk_size = unit_blk_size;
-#if CONFIG_MULTITHREAD
   CHECK_MEM_ERROR(cm, tip_sync->job_mutex,
                   avm_malloc(sizeof(*(tip_sync->job_mutex))));
   if (tip_sync->job_mutex) {
     pthread_mutex_init(tip_sync->job_mutex, NULL);
   }
-#endif  // CONFIG_MULTITHREAD
   tip_sync->num_workers = num_workers;
 
   // One job per row of units, the last one possibly partial.
@@ -850,15 +791,11 @@ void av2_setup_tip_frame_mt(AV2_COMMON *cm,
 static void loop_restoration_alloc(AV2LrSync *lr_sync, AV2_COMMON *cm,
                                    int num_workers, int num_rows_lr) {
   lr_sync->rows = num_rows_lr;
-#if CONFIG_MULTITHREAD
-  {
-    CHECK_MEM_ERROR(cm, lr_sync->job_mutex,
-                    avm_malloc(sizeof(*(lr_sync->job_mutex))));
-    if (lr_sync->job_mutex) {
-      pthread_mutex_init(lr_sync->job_mutex, NULL);
-    }
+  CHECK_MEM_ERROR(cm, lr_sync->job_mutex,
+                  avm_malloc(sizeof(*(lr_sync->job_mutex))));
+  if (lr_sync->job_mutex) {
+    pthread_mutex_init(lr_sync->job_mutex, NULL);
   }
-#endif  // CONFIG_MULTITHREAD
   CHECK_MEM_ERROR(cm, lr_sync->lrworkerdata,
                   avm_malloc(num_workers * sizeof(*(lr_sync->lrworkerdata))));
 
@@ -882,12 +819,10 @@ static void loop_restoration_alloc(AV2LrSync *lr_sync, AV2_COMMON *cm,
 // Deallocate loop restoration worker data and scratch buffer
 void av2_loop_restoration_dealloc(AV2LrSync *lr_sync, int num_workers) {
   if (lr_sync != NULL) {
-#if CONFIG_MULTITHREAD
     if (lr_sync->job_mutex != NULL) {
       pthread_mutex_destroy(lr_sync->job_mutex);
       avm_free(lr_sync->job_mutex);
     }
-#endif  // CONFIG_MULTITHREAD
 
     avm_free(lr_sync->job_queue);
 
@@ -1051,7 +986,6 @@ static void enqueue_lr_jobs(AV2LrSync *lr_sync, AV2LrStruct *lr_ctxt,
 static AV2LrMTInfo *get_lr_job_info(AV2LrSync *lr_sync) {
   AV2LrMTInfo *cur_job_info = NULL;
 
-#if CONFIG_MULTITHREAD
   pthread_mutex_lock(lr_sync->job_mutex);
 
   if (lr_sync->jobs_dequeued < lr_sync->jobs_enqueued) {
@@ -1060,9 +994,6 @@ static AV2LrMTInfo *get_lr_job_info(AV2LrSync *lr_sync) {
   }
 
   pthread_mutex_unlock(lr_sync->job_mutex);
-#else
-  (void)lr_sync;
-#endif
 
   return cur_job_info;
 }
@@ -1299,9 +1230,7 @@ static void update_cdef_row_next_job_info(AV2CdefSync *cdef_sync, int nvfb) {
 // populates next job information and returns 1, else returns 0.
 static AVM_INLINE int get_cdef_row_next_job(AV2CdefSync *cdef_sync,
                                             int *cur_fbr, const int nvfb) {
-#if CONFIG_MULTITHREAD
   pthread_mutex_lock(cdef_sync->mutex_);
-#endif  // CONFIG_MULTITHREAD
   int do_next_row = 0;
   // Populates information needed for current job and update the row
   // index of the next row to be processed.
@@ -1310,9 +1239,7 @@ static AVM_INLINE int get_cdef_row_next_job(AV2CdefSync *cdef_sync,
     *cur_fbr = cdef_sync->fbr;
     update_cdef_row_next_job_info(cdef_sync, nvfb);
   }
-#if CONFIG_MULTITHREAD
   pthread_mutex_unlock(cdef_sync->mutex_);
-#endif  // CONFIG_MULTITHREAD
   return do_next_row;
 }
 

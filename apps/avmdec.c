@@ -822,10 +822,10 @@ static int main_loop(int argc, const char **argv_) {
       summary = 1;
     } else if (arg_match(&arg, &threadsarg, argi)) {
       cfg.threads = arg_parse_uint(&arg);
-#if !CONFIG_MULTITHREAD
+#if CONFIG_PARAKIT_COLLECT_DATA
       if (cfg.threads > 1) {
-        die("Error: --threads=%d is not supported when CONFIG_MULTITHREAD = "
-            "0.\n",
+        die("Error: --threads=%d is not supported when "
+            "CONFIG_PARAKIT_COLLECT_DATA = 1.\n",
             cfg.threads);
       }
 #endif

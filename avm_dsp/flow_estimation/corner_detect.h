@@ -27,7 +27,6 @@ extern "C" {
 #define MAX_CORNERS 4096
 
 typedef struct corner_list {
-#if CONFIG_MULTITHREAD
   // Mutex which is used to prevent the corner list from being computed twice
   // at the same time
   //
@@ -44,7 +43,6 @@ typedef struct corner_list {
   //   which will not happen until there are no more outstanding references
   //   to the frame buffer.
   pthread_mutex_t mutex;
-#endif  // CONFIG_MULTITHREAD
   // Flag indicating whether the corner list contains valid data
   bool valid;
   // Number of corners found

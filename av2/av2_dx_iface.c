@@ -164,9 +164,7 @@ static avm_codec_err_t decoder_destroy(avm_codec_alg_priv_t *ctx) {
     gdf_free_guided_frame(&frame_worker_data->pbi->common);
     av2_decoder_remove(frame_worker_data->pbi);
     avm_free(frame_worker_data);
-#if CONFIG_MULTITHREAD
     pthread_mutex_destroy(&ctx->buffer_pool->pool_mutex);
-#endif
   }
 
   if (ctx->buffer_pool) {
@@ -418,12 +416,10 @@ static avm_codec_err_t init_decoder(avm_codec_alg_priv_t *ctx) {
   ctx->buffer_pool = (BufferPool *)avm_calloc(1, sizeof(BufferPool));
   if (ctx->buffer_pool == NULL) return AVM_CODEC_MEM_ERROR;
 
-#if CONFIG_MULTITHREAD
   if (pthread_mutex_init(&ctx->buffer_pool->pool_mutex, NULL)) {
     set_error_detail(ctx, "Failed to allocate buffer pool mutex");
     return AVM_CODEC_MEM_ERROR;
   }
-#endif
 
   ctx->frame_worker = (AVxWorker *)avm_malloc(sizeof(*ctx->frame_worker));
   if (ctx->frame_worker == NULL) {

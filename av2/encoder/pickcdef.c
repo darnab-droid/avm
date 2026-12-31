@@ -434,9 +434,7 @@ typedef struct {
   const CdefSearchJob *jobs;
   int num_jobs;
   int next_job;  // Protected by job_mutex.
-#if CONFIG_MULTITHREAD
   pthread_mutex_t job_mutex;
-#endif                                  // CONFIG_MULTITHREAD
   uint64_t (*mse[2])[TOTAL_STRENGTHS];  // Written at distinct job indices.
   int num_planes;
   int nvfb;
@@ -467,13 +465,9 @@ typedef struct {
 // Returns the next unprocessed job index, or -1 if all jobs are taken.
 static int get_cdef_search_job(CdefSearchCtx *ctx) {
   int job_idx = -1;
-#if CONFIG_MULTITHREAD
   pthread_mutex_lock(&ctx->job_mutex);
-#endif  // CONFIG_MULTITHREAD
   if (ctx->next_job < ctx->num_jobs) job_idx = ctx->next_job++;
-#if CONFIG_MULTITHREAD
   pthread_mutex_unlock(&ctx->job_mutex);
-#endif  // CONFIG_MULTITHREAD
   return job_idx;
 }
 
@@ -718,9 +712,7 @@ void av2_cdef_search(const YV12_BUFFER_CONFIG *frame,
     search_ctx.ref_buffer[pli] = ref_buffer[pli];
     search_ctx.ref_stride[pli] = ref_stride[pli];
   }
-#if CONFIG_MULTITHREAD
   pthread_mutex_init(&search_ctx.job_mutex, NULL);
-#endif  // CONFIG_MULTITHREAD
 
   const int use_mt = num_workers > 1 && sb_count > 1;
   const int num_scratch = use_mt ? num_workers : 1;
@@ -738,9 +730,7 @@ void av2_cdef_search(const YV12_BUFFER_CONFIG *frame,
   for (int i = 0; i < num_scratch; i++) {
     unfiltered_mse += scratch[i].unfiltered_mse;
   }
-#if CONFIG_MULTITHREAD
   pthread_mutex_destroy(&search_ctx.job_mutex);
-#endif  // CONFIG_MULTITHREAD
   avm_free(scratch);
   avm_free(jobs);
   if (had_error) {

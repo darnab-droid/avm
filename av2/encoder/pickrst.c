@@ -2239,9 +2239,7 @@ typedef struct {
   RstUnitStats *stats;
   int num_units;
   int next_unit;
-#if CONFIG_MULTITHREAD
   pthread_mutex_t mutex;
-#endif
 } WienernsStatsJobs;
 
 // Computes the Wiener stats of RUs until none are left.
@@ -2249,13 +2247,9 @@ static int wienerns_stats_worker(void *arg1, void *arg2) {
   WienernsStatsJobs *jobs = (WienernsStatsJobs *)arg1;
   WienernsStatsScratch *scratch = (WienernsStatsScratch *)arg2;
   while (1) {
-#if CONFIG_MULTITHREAD
     pthread_mutex_lock(&jobs->mutex);
-#endif
     const int unit = jobs->next_unit++;
-#if CONFIG_MULTITHREAD
     pthread_mutex_unlock(&jobs->mutex);
-#endif
     if (unit >= jobs->num_units) break;
     compute_unit_stats_wienerns(jobs->rsc, &jobs->stats[unit], scratch);
   }
@@ -2272,15 +2266,11 @@ static void compute_wienerns_stats_mt(RestSearchCtxt *rsc) {
   jobs.next_unit = 0;
 
   // The worker always locks the mutex, so it is set up even for one worker.
-#if CONFIG_MULTITHREAD
   pthread_mutex_init(&jobs.mutex, NULL);
-#endif
   const int num_workers = AVMMIN(rsc->num_workers, jobs.num_units);
   lr_run_workers(rsc, num_workers, wienerns_stats_worker, &jobs,
                  rsc->stats_scratch, sizeof(*rsc->stats_scratch));
-#if CONFIG_MULTITHREAD
   pthread_mutex_destroy(&jobs.mutex);
-#endif
 }
 
 // Returns the sse of using the frame filters on the RU specified with limits.
@@ -3159,9 +3149,7 @@ typedef struct {
   int next_tile;
   // Worker that searched the last RU-tile.
   RdTileWorker *last_tile_worker;
-#if CONFIG_MULTITHREAD
   pthread_mutex_t mutex;
-#endif
 } RdTileJobs;
 
 static void count_ru_visitor(const RestorationTileLimits *limits,
@@ -3186,13 +3174,9 @@ static int rd_tile_worker(void *arg1, void *arg2) {
   RestSearchCtxt *trsc = &tw->rsc;
   const int tile_cols = rsc->cm->tiles.cols;
   while (1) {
-#if CONFIG_MULTITHREAD
     pthread_mutex_lock(&jobs->mutex);
-#endif
     const int tile = jobs->next_tile++;
-#if CONFIG_MULTITHREAD
     pthread_mutex_unlock(&jobs->mutex);
-#endif
     if (tile >= jobs->num_tiles) break;
 
     *trsc = *rsc;
@@ -3237,14 +3221,10 @@ static void process_rd_by_rutile_mt(RestSearchCtxt *rsc,
   }
 
   const int num_workers = AVMMIN(rsc->num_tile_workers, jobs.num_tiles);
-#if CONFIG_MULTITHREAD
   pthread_mutex_init(&jobs.mutex, NULL);
-#endif
   lr_run_workers(rsc, num_workers, rd_tile_worker, &jobs, rsc->tile_workers,
                  sizeof(*rsc->tile_workers));
-#if CONFIG_MULTITHREAD
   pthread_mutex_destroy(&jobs.mutex);
-#endif
 
   int num_wiener_nonsep = rsc->num_wiener_nonsep;
   for (int tile = 0; tile < jobs.num_tiles; ++tile) {
@@ -3654,9 +3634,7 @@ typedef struct {
   const RstUnitStats *stats;
   int num_units;
   int next_unit;
-#if CONFIG_MULTITHREAD
   pthread_mutex_t mutex;
-#endif
 } UnitErrorJobs;
 
 // Filters RUs with jobs->rui until none are left, and writes each error to its
@@ -3667,13 +3645,9 @@ static int unit_error_worker(void *arg1, void *arg2) {
   const RestSearchCtxt *rsc = jobs->rsc;
   RestorationUnitInfo rui = *jobs->rui;
   while (1) {
-#if CONFIG_MULTITHREAD
     pthread_mutex_lock(&jobs->mutex);
-#endif
     const int unit = jobs->next_unit++;
-#if CONFIG_MULTITHREAD
     pthread_mutex_unlock(&jobs->mutex);
-#endif
     if (unit >= jobs->num_units) break;
     const RstUnitStats *unit_stats = &jobs->stats[unit];
     if (rsc->rusi[unit_stats->ru_idx].bru_unit_skipped) continue;
@@ -3697,18 +3671,14 @@ static void compute_unit_errors_mt(const RestSearchCtxt *rsc,
   jobs.next_unit = 0;
 
   // The worker always locks the mutex, so it is set up even for one worker.
-#if CONFIG_MULTITHREAD
   pthread_mutex_init(&jobs.mutex, NULL);
-#endif
   const int num_workers =
       rsc->worker_stripe_bufs ? AVMMIN(rsc->num_workers, jobs.num_units) : 1;
   uint16_t *const stripe_bufs =
       num_workers > 1 ? rsc->worker_stripe_bufs : rsc->stripe_buf;
   lr_run_workers(rsc, num_workers, unit_error_worker, &jobs, stripe_bufs,
                  LR_STRIPE_BUF_STRIDE * sizeof(*stripe_bufs));
-#if CONFIG_MULTITHREAD
   pthread_mutex_destroy(&jobs.mutex);
-#endif
 }
 
 // Calculates the cost of using frame-level filters on a picture by

@@ -966,7 +966,7 @@ if(ENABLE_TESTS)
   setup_avm_test_targets()
 endif()
 
-if(HAVE_PTHREAD_H AND CONFIG_MULTITHREAD)
+if(HAVE_PTHREAD_H)
   find_package(Threads)
   target_link_libraries(avm ${AVM_LIB_LINK_TYPE} Threads::Threads)
   if(BUILD_SHARED_LIBS)

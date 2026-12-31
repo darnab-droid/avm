@@ -18,7 +18,6 @@ set(REQUIRED_ARGS
     "CMAKE_INSTALL_INCLUDEDIR"
     "CMAKE_INSTALL_LIBDIR"
     "CMAKE_PROJECT_NAME"
-    "CONFIG_MULTITHREAD"
     "HAVE_PTHREAD_H")
 
 foreach(arg ${REQUIRED_ARGS})
@@ -60,7 +59,7 @@ file(APPEND "${pkgconfig_file}" "Version: ${package_version}\n")
 file(APPEND "${pkgconfig_file}" "Requires:\n")
 file(APPEND "${pkgconfig_file}" "Conflicts:\n")
 file(APPEND "${pkgconfig_file}" "Libs: -L\${libdir} -l${pkg_name}\n")
-if(CONFIG_MULTITHREAD AND HAVE_PTHREAD_H)
+if(HAVE_PTHREAD_H)
   file(APPEND "${pkgconfig_file}" "Libs.private: -lm -lpthread\n")
 else()
   file(APPEND "${pkgconfig_file}" "Libs.private: -lm\n")

@@ -4258,27 +4258,22 @@ static INLINE int get_sync_range(int width) {
 static AVM_INLINE void dec_row_mt_alloc(AV2DecRowMTSync *dec_row_mt_sync,
                                         AV2_COMMON *cm, int rows) {
   dec_row_mt_sync->allocated_sb_rows = rows;
-#if CONFIG_MULTITHREAD
-  {
-    int i;
 
-    CHECK_MEM_ERROR(cm, dec_row_mt_sync->mutex_,
-                    avm_malloc(sizeof(*(dec_row_mt_sync->mutex_)) * rows));
-    if (dec_row_mt_sync->mutex_) {
-      for (i = 0; i < rows; ++i) {
-        pthread_mutex_init(&dec_row_mt_sync->mutex_[i], NULL);
-      }
-    }
-
-    CHECK_MEM_ERROR(cm, dec_row_mt_sync->cond_,
-                    avm_malloc(sizeof(*(dec_row_mt_sync->cond_)) * rows));
-    if (dec_row_mt_sync->cond_) {
-      for (i = 0; i < rows; ++i) {
-        pthread_cond_init(&dec_row_mt_sync->cond_[i], NULL);
-      }
+  CHECK_MEM_ERROR(cm, dec_row_mt_sync->mutex_,
+                  avm_malloc(sizeof(*(dec_row_mt_sync->mutex_)) * rows));
+  if (dec_row_mt_sync->mutex_) {
+    for (int i = 0; i < rows; ++i) {
+      pthread_mutex_init(&dec_row_mt_sync->mutex_[i], NULL);
     }
   }
-#endif  // CONFIG_MULTITHREAD
+
+  CHECK_MEM_ERROR(cm, dec_row_mt_sync->cond_,
+                  avm_malloc(sizeof(*(dec_row_mt_sync->cond_)) * rows));
+  if (dec_row_mt_sync->cond_) {
+    for (int i = 0; i < rows; ++i) {
+      pthread_cond_init(&dec_row_mt_sync->cond_[i], NULL);
+    }
+  }
 
   CHECK_MEM_ERROR(cm, dec_row_mt_sync->cur_sb_col,
                   avm_malloc(sizeof(*(dec_row_mt_sync->cur_sb_col)) * rows));
@@ -4290,7 +4285,6 @@ static AVM_INLINE void dec_row_mt_alloc(AV2DecRowMTSync *dec_row_mt_sync,
 // Deallocate decoder row synchronization related mutex and data
 void av2_dec_row_mt_dealloc(AV2DecRowMTSync *dec_row_mt_sync) {
   if (dec_row_mt_sync != NULL) {
-#if CONFIG_MULTITHREAD
     int i;
     if (dec_row_mt_sync->mutex_ != NULL) {
       for (i = 0; i < dec_row_mt_sync->allocated_sb_rows; ++i) {
@@ -4304,7 +4298,6 @@ void av2_dec_row_mt_dealloc(AV2DecRowMTSync *dec_row_mt_sync) {
       }
       avm_free(dec_row_mt_sync->cond_);
     }
-#endif  // CONFIG_MULTITHREAD
     avm_free(dec_row_mt_sync->cur_sb_col);
 
     // clear the structure as the source of this call may be a resize in which
@@ -4315,7 +4308,6 @@ void av2_dec_row_mt_dealloc(AV2DecRowMTSync *dec_row_mt_sync) {
 
 static INLINE void sync_read(AV2DecRowMTSync *const dec_row_mt_sync, int r,
                              int c) {
-#if CONFIG_MULTITHREAD
   const int nsync = dec_row_mt_sync->sync_range;
 
   if (r && !(c & (nsync - 1))) {
@@ -4327,16 +4319,10 @@ static INLINE void sync_read(AV2DecRowMTSync *const dec_row_mt_sync, int r,
     }
     pthread_mutex_unlock(mutex);
   }
-#else
-  (void)dec_row_mt_sync;
-  (void)r;
-  (void)c;
-#endif  // CONFIG_MULTITHREAD
 }
 
 static INLINE void sync_write(AV2DecRowMTSync *const dec_row_mt_sync, int r,
                               int c, const int sb_cols) {
-#if CONFIG_MULTITHREAD
   const int nsync = dec_row_mt_sync->sync_range;
   int cur;
   int sig = 1;
@@ -4356,12 +4342,6 @@ static INLINE void sync_write(AV2DecRowMTSync *const dec_row_mt_sync, int r,
     pthread_cond_signal(&dec_row_mt_sync->cond_[r]);
     pthread_mutex_unlock(&dec_row_mt_sync->mutex_[r]);
   }
-#else
-  (void)dec_row_mt_sync;
-  (void)r;
-  (void)c;
-  (void)sb_cols;
-#endif  // CONFIG_MULTITHREAD
 }
 
 static AVM_INLINE void decode_tile_sb_row(AV2Decoder *pbi, ThreadData *const td,
@@ -4678,7 +4658,6 @@ static const uint8_t *decode_tiles(AV2Decoder *pbi, const uint8_t *data,
 
 static TileJobsDec *get_dec_job_info(AV2DecTileMT *tile_mt_info) {
   TileJobsDec *cur_job_info = NULL;
-#if CONFIG_MULTITHREAD
   pthread_mutex_lock(tile_mt_info->job_mutex);
 
   if (tile_mt_info->jobs_dequeued < tile_mt_info->jobs_enqueued) {
@@ -4687,9 +4666,6 @@ static TileJobsDec *get_dec_job_info(AV2DecTileMT *tile_mt_info) {
   }
 
   pthread_mutex_unlock(tile_mt_info->job_mutex);
-#else
-  (void)tile_mt_info;
-#endif
   return cur_job_info;
 }
 
@@ -4900,12 +4876,10 @@ static int get_next_job_info(AV2Decoder *const pbi,
   frame_row_mt_info->mi_rows_decode_started += sb_mi_size;
   assert(frame_row_mt_info->mi_rows_parse_done >=
          frame_row_mt_info->mi_rows_decode_started);
-#if CONFIG_MULTITHREAD
   if (frame_row_mt_info->mi_rows_decode_started ==
       frame_row_mt_info->mi_rows_to_decode) {
     pthread_cond_broadcast(pbi->row_mt_cond_);
   }
-#endif
 
   return 1;
 }
@@ -4914,21 +4888,17 @@ static INLINE void signal_parse_sb_row_done(AV2Decoder *const pbi,
                                             TileDataDec *const tile_data,
                                             const int sb_mi_size) {
   AV2DecRowMTInfo *frame_row_mt_info = &pbi->frame_row_mt_info;
-#if CONFIG_MULTITHREAD
   pthread_mutex_lock(pbi->row_mt_mutex_);
-#endif
   assert(frame_row_mt_info->mi_rows_parse_done >=
          frame_row_mt_info->mi_rows_decode_started);
   tile_data->dec_row_mt_sync.mi_rows_parse_done += sb_mi_size;
   frame_row_mt_info->mi_rows_parse_done += sb_mi_size;
-#if CONFIG_MULTITHREAD
   // A new decode job is available. Wake up one worker thread to handle the
   // new decode job.
   // NOTE: This assumes we bump mi_rows_parse_done and mi_rows_decode_started
   // by the same increment (sb_mi_size).
   pthread_cond_signal(pbi->row_mt_cond_);
   pthread_mutex_unlock(pbi->row_mt_mutex_);
-#endif
 }
 
 // This function is very similar to decode_tile(). It would be good to figure
@@ -5001,14 +4971,10 @@ static int row_mt_worker_hook(void *arg1, void *arg2) {
   if (setjmp(thread_data->error_info.jmp)) {
     thread_data->error_info.setjmp = 0;
     thread_data->td->dcb.corrupted = 1;
-#if CONFIG_MULTITHREAD
     pthread_mutex_lock(pbi->row_mt_mutex_);
-#endif
     frame_row_mt_info->row_mt_exit = 1;
-#if CONFIG_MULTITHREAD
     pthread_cond_broadcast(pbi->row_mt_cond_);
     pthread_mutex_unlock(pbi->row_mt_mutex_);
-#endif
     return 0;
   }
   thread_data->error_info.setjmp = 1;
@@ -5026,22 +4992,14 @@ static int row_mt_worker_hook(void *arg1, void *arg2) {
       TileDataDec *const tile_data = cur_job_info->tile_data;
       tile_worker_hook_init(pbi, thread_data, tile_buffer, tile_data,
                             allow_update_cdf);
-#if CONFIG_MULTITHREAD
       pthread_mutex_lock(pbi->row_mt_mutex_);
-#endif
       tile_data->dec_row_mt_sync.num_threads_working++;
-#if CONFIG_MULTITHREAD
       pthread_mutex_unlock(pbi->row_mt_mutex_);
-#endif
       // decode tile
       parse_tile_row_mt(pbi, td, tile_data);
-#if CONFIG_MULTITHREAD
       pthread_mutex_lock(pbi->row_mt_mutex_);
-#endif
       tile_data->dec_row_mt_sync.num_threads_working--;
-#if CONFIG_MULTITHREAD
       pthread_mutex_unlock(pbi->row_mt_mutex_);
-#endif
     } else {
       break;
     }
@@ -5049,14 +5007,10 @@ static int row_mt_worker_hook(void *arg1, void *arg2) {
 
   if (td->dcb.corrupted) {
     thread_data->error_info.setjmp = 0;
-#if CONFIG_MULTITHREAD
     pthread_mutex_lock(pbi->row_mt_mutex_);
-#endif
     frame_row_mt_info->row_mt_exit = 1;
-#if CONFIG_MULTITHREAD
     pthread_cond_broadcast(pbi->row_mt_cond_);
     pthread_mutex_unlock(pbi->row_mt_mutex_);
-#endif
     return 0;
   }
 
@@ -5066,17 +5020,11 @@ static int row_mt_worker_hook(void *arg1, void *arg2) {
     AV2DecRowMTJobInfo next_job_info;
     int end_of_frame = 0;
 
-#if CONFIG_MULTITHREAD
     pthread_mutex_lock(pbi->row_mt_mutex_);
-#endif
     while (!get_next_job_info(pbi, &next_job_info, &end_of_frame)) {
-#if CONFIG_MULTITHREAD
       pthread_cond_wait(pbi->row_mt_cond_, pbi->row_mt_mutex_);
-#endif
     }
-#if CONFIG_MULTITHREAD
     pthread_mutex_unlock(pbi->row_mt_mutex_);
-#endif
 
     if (end_of_frame) break;
 
@@ -5099,13 +5047,9 @@ static int row_mt_worker_hook(void *arg1, void *arg2) {
     }
     decode_tile_sb_row(pbi, td, tile_info, mi_row);
 
-#if CONFIG_MULTITHREAD
     pthread_mutex_lock(pbi->row_mt_mutex_);
-#endif
     dec_row_mt_sync->num_threads_working--;
-#if CONFIG_MULTITHREAD
     pthread_mutex_unlock(pbi->row_mt_mutex_);
-#endif
   }
   thread_data->error_info.setjmp = 0;
   return !td->dcb.corrupted;
@@ -5146,16 +5090,12 @@ static AVM_INLINE void alloc_dec_jobs(AV2DecTileMT *tile_mt_info,
   tile_mt_info->alloc_tile_rows = tile_rows;
   tile_mt_info->alloc_tile_cols = tile_cols;
   int num_tiles = tile_rows * tile_cols;
-#if CONFIG_MULTITHREAD
-  {
-    CHECK_MEM_ERROR(cm, tile_mt_info->job_mutex,
-                    avm_malloc(sizeof(*tile_mt_info->job_mutex) * num_tiles));
+  CHECK_MEM_ERROR(cm, tile_mt_info->job_mutex,
+                  avm_malloc(sizeof(*tile_mt_info->job_mutex) * num_tiles));
 
-    for (int i = 0; i < num_tiles; i++) {
-      pthread_mutex_init(&tile_mt_info->job_mutex[i], NULL);
-    }
+  for (int i = 0; i < num_tiles; i++) {
+    pthread_mutex_init(&tile_mt_info->job_mutex[i], NULL);
   }
-#endif
   CHECK_MEM_ERROR(cm, tile_mt_info->job_queue,
                   avm_malloc(sizeof(*tile_mt_info->job_queue) * num_tiles));
 }
@@ -5487,7 +5427,6 @@ static AVM_INLINE void row_mt_frame_init(AV2Decoder *pbi, int tile_rows_start,
     }
   }
 
-#if CONFIG_MULTITHREAD
   if (pbi->row_mt_mutex_ == NULL) {
     CHECK_MEM_ERROR(cm, pbi->row_mt_mutex_,
                     avm_malloc(sizeof(*(pbi->row_mt_mutex_))));
@@ -5503,7 +5442,6 @@ static AVM_INLINE void row_mt_frame_init(AV2Decoder *pbi, int tile_rows_start,
       pthread_cond_init(pbi->row_mt_cond_, NULL);
     }
   }
-#endif
 }
 
 static const uint8_t *decode_tiles_row_mt(AV2Decoder *pbi, const uint8_t *data,
